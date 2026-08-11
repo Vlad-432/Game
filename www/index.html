@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Пушка vs Камни</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: #1a1a2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            touch-action: none;
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            background: #16213e;
+            border-radius: 20px;
+            box-shadow: 0 0 40px rgba(0, 150, 255, 0.3);
+            display: block;
+            width: 100%;
+            max-width: 400px;
+            height: auto;
+            aspect-ratio: 400 / 700;
+            touch-action: none;
+            cursor: pointer;
+        }
+        #ui {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 0 0 20px rgba(0, 200, 255, 0.7);
+            display: flex;
+            gap: 40px;
+            background: rgba(0,0,0,0.5);
+            padding: 10px 30px;
+            border-radius: 40px;
+            backdrop-filter: blur(4px);
+            pointer-events: none;
+            z-index: 10;
+        }
+        #restart {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 14px 40px;
+            font-size: 20px;
+            border-radius: 50px;
+            font-weight: bold;
+            box-shadow: 0 0 30px #e9456080;
+            cursor: pointer;
+            display: none;
+            z-index: 20;
+            touch-action: manipulation;
+        }
+        #restart:active {
+            transform: translateX(-50%) scale(0.95);
+        }
+        @media (max-width: 500px) {
+            #ui { font-size: 18px; gap: 20px; padding: 8px 20px; }
+            #restart { padding: 12px 30px; font-size: 18px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <span>💥 <span id="score">0</span></span>
+        <span>❤️ <span id="lives">3</span></span>
+    </div>
+
+    <canvas id="game" width="400" height="700"></canvas>
+
+    <button id="restart">🔄 Начать заново</button>
+
+    <script>
+        // ---------- НАСТРОЙКИ ----------
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const scoreSpan = document.getElementById('score');
+        const livesSpan = document.getElementById('lives');
+        const restartBtn = document.getElementById('restart');
+
+        const W = 400, H = 700;
+        canvas.width = W;
+        canvas.height = H;
+
+        // Игровые переменные
+        let gameOver = false;
+        let score = 0;
+        let lives = 3;
+
+        // Пушка
+        const cannon = {
+            x: W / 2,
+            y: H - 70,
+            w: 50,
+            h: 30,
+            speed: 6
+        };
+
+        // Снаряды
+        let bullets = [];
+        const BULLET_SPEED = 8;
+        const BULLET_SIZE = 8;
+        const FIRE_COOLDOWN = 12;
+        let fireTimer = 0;
+
+        // Камни
+        let stones = [];
+        const STONE_SIZE = 30;
+        const STONE_SPEED = 2.5;
+        const SPAWN_RATE = 22; // чем меньше, тем чаще
+        let spawnTimer = 0;
+
+        // Управление (клавиши + тач/мышь)
+        let leftPressed = false;
+        let rightPressed = false;
+        let touchX = null; // для drag
+
+        // ---------- ФУНКЦИИ ----------
+        function resetGame() {
+            gameOver = false;
+            score = 0;
+            lives = 3;
+            bullets = [];
+            stones = [];
+            fireTimer = 0;
+            spawnTimer = 0;
+            cannon.x = W / 2;
+            restartBtn.style.display = 'none';
+            updateUI();
+        }
+
+        function updateUI() {
+            scoreSpan.textContent = score;
+            livesSpan.textContent = lives;
+        }
+
+        // Создать камень (с небольшим случайным размером)
+        function spawnStone() {
+            const size = STONE_SIZE + (Math.random() * 10 - 5);
+            stones.push({
+                x: Math.random() * (W - size),
+                y: -size,
+                w: size,
+                h: size,
+                speed: STONE_SPEED + Math.random() * 1.5
+            });
+        }
+
+        // Выстрел
+        function shoot() {
+            if (gameOver) return;
+            bullets.push({
+                x: cannon.x + cannon.w / 2 - BULLET_SIZE / 2,
+                y: cannon.y - 10,
+                w: BULLET_SIZE,
+                h: BULLET_SIZE * 1.5
+            });
+        }
+
+        // Проверка столкновений (прямоугольники)
+        function rectCollide(r1, r2) {
+            return r1.x < r2.x + r2.w &&
+                r1.x + r1.w > r2.x &&
+                r1.y < r2.y + r2.h &&
+                r1.y + r1.h > r2.y;
+        }
+
+        // ---------- ЛОГИКА ----------
+        function update() {
+            if (gameOver) return;
+
+            // --- Движение пушки ---
+            if (leftPressed && cannon.x > 5) cannon.x -= cannon.speed;
+            if (rightPressed && cannon.x + cannon.w < W - 5) cannon.x += cannon.speed;
+
+            // Тач-управление (палец на экране)
+            if (touchX !== null) {
+                const target = touchX - cannon.w / 2;
+                const diff = target - cannon.x;
+                if (Math.abs(diff) > 2) {
+                    cannon.x += Math.sign(diff) * Math.min(Math.abs(diff), cannon.speed);
+                }
+                // Ограничения
+                cannon.x = Math.max(5, Math.min(W - cannon.w - 5, cannon.x));
+            }
+
+            // --- Выстрелы ---
+            fireTimer--;
+            if (fireTimer <= 0) {
+                shoot();
+                fireTimer = FIRE_COOLDOWN;
+            }
+
+            // --- Движение снарядов ---
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.y -= BULLET_SPEED;
+                if (b.y + b.h < 0) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+            }
+
+            // --- Спавн камней ---
+            spawnTimer--;
+            if (spawnTimer <= 0) {
+                spawnStone();
+                spawnTimer = SPAWN_RATE;
+            }
+
+            // --- Движение камней ---
+            for (let i = stones.length - 1; i >= 0; i--) {
+                const s = stones[i];
+                s.y += s.speed;
+
+                // Проверка: камень упал на дно (мимо пушки)
+                if (s.y > H) {
+                    lives--;
+                    updateUI();
+                    stones.splice(i, 1);
+                    if (lives <= 0) {
+                        gameOver = true;
+                        restartBtn.style.display = 'block';
+                    }
+                    continue;
+                }
+
+                // Проверка столкновения камня с пушкой
+                if (rectCollide(s, cannon)) {
+                    lives--;
+                    updateUI();
+                    stones.splice(i, 1);
+                    if (lives <= 0) {
+                        gameOver = true;
+                        restartBtn.style.display = 'block';
+                    }
+                    continue;
+                }
+            }
+
+            // --- Столкновения снарядов с камнями ---
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                let bulletUsed = false;
+
+                for (let j = stones.length - 1; j >= 0; j--) {
+                    const s = stones[j];
+                    if (rectCollide(b, s)) {
+                        // Взрыв! Удаляем камень и снаряд
+                        stones.splice(j, 1);
+                        bulletUsed = true;
+                        score++;
+                        updateUI();
+                        break; // снаряд улетел, выходим из цикла камней
+                    }
+                }
+
+                if (bulletUsed) {
+                    bullets.splice(i, 1);
+                }
+            }
+
+            // Ограничение на количество объектов (для производительности)
+            if (stones.length > 60) stones.splice(0, stones.length - 60);
+            if (bullets.length > 50) bullets.splice(0, bullets.length - 50);
+        }
+
+        // ---------- РИСОВАНИЕ ----------
+        function draw() {
+            ctx.clearRect(0, 0, W, H);
+
+            // --- Фон ---
+            // Звёзды (мелкие точки)
+            ctx.fillStyle = 'white';
+            for (let i = 0; i < 40; i++) {
+                if (i % 2 === 0) continue; // просто для разнообразия
+                ctx.globalAlpha = 0.3 + Math.random() * 0.5;
+                ctx.beginPath();
+                ctx.arc((i * 37) % W, (i * 19) % H, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // --- Пушка ---
+            // Ствол
+            ctx.fillStyle = '#4a4a6a';
+            ctx.fillRect(cannon.x + 10, cannon.y - 25, 30, 12);
+            // Основание
+            ctx.fillStyle = '#6c6c9e';
+            ctx.shadowColor = '#00aaff';
+            ctx.shadowBlur = 20;
+            ctx.beginPath();
+            ctx.arc(cannon.x + cannon.w / 2, cannon.y + 5, 22, 0, Math.PI * 2);
+            ctx.fill();
+            // Дуло
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#ffaa33';
+            ctx.fillRect(cannon.x + 15, cannon.y - 30, 20, 8);
+
+            // --- Снаряды ---
+            ctx.shadowColor = '#ffcc00';
+            ctx.shadowBlur = 15;
+            for (const b of bullets) {
+                ctx.fillStyle = '#ffdd44';
+                ctx.beginPath();
+                ctx.arc(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // --- Камни ---
+            ctx.shadowColor = '#ff5555';
+            ctx.shadowBlur = 10;
+            for (const s of stones) {
+                // Градиент для объёма
+                const grad = ctx.createRadialGradient(
+                    s.x + 5, s.y + 5, 5,
+                    s.x + s.w / 2, s.y + s.h / 2, s.w / 2
+                );
+                grad.addColorStop(0, '#888899');
+                grad.addColorStop(1, '#3a3a4a');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.ellipse(s.x + s.w / 2, s.y + s.h / 2, s.w / 2, s.h / 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // Трещинка для красоты
+                ctx.strokeStyle = '#2a2a3a';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(s.x + 8, s.y + 8);
+                ctx.lineTo(s.x + s.w - 8, s.y + s.h - 8);
+                ctx.stroke();
+            }
+
+            // Сброс тени
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+
+            // Если игра окончена - затемнение
+            if (gameOver) {
+                ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                ctx.fillRect(0, 0, W, H);
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 40px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('💀 GAME OVER', W / 2, H / 2 - 20);
+                ctx.font = '20px Arial';
+                ctx.fillText('Счёт: ' + score, W / 2, H / 2 + 40);
+            }
+        }
+
+        // ---------- ЦИКЛ ----------
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // ---------- УПРАВЛЕНИЕ ----------
+        // Клавиатура
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'Left' || e.key === 'a' || e.key === 'A') {
+                leftPressed = true;
+                e.preventDefault();
+            }
+            if (e.key === 'ArrowRight' || e.key === 'Right' || e.key === 'd' || e.key === 'D') {
+                rightPressed = true;
+                e.preventDefault();
+            }
+            if (e.key === ' ' || e.key === 'Space') {
+                e.preventDefault();
+                if (gameOver) return;
+                shoot();
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'Left' || e.key === 'a' || e.key === 'A') {
+                leftPressed = false;
+                e.preventDefault();
+            }
+            if (e.key === 'ArrowRight' || e.key === 'Right' || e.key === 'd' || e.key === 'D') {
+                rightPressed = false;
+                e.preventDefault();
+            }
+        });
+
+        // Мышь / Тач (drag)
+        function handlePointerStart(e) {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const x = (clientX - rect.left) * scaleX;
+            touchX = Math.max(0, Math.min(W, x));
+            // При клике/тапе можно стрелять
+            if (!gameOver) shoot();
+        }
+
+        function handlePointerMove(e) {
+            e.preventDefault();
+            if (!e.touches && e.buttons !== 1) return; // только левая кнопка мыши
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const x = (clientX - rect.left) * scaleX;
+            touchX = Math.max(0, Math.min(W, x));
+        }
+
+        function handlePointerEnd(e) {
+            e.preventDefault();
+            touchX = null;
+        }
+
+        // События для мыши
+        canvas.addEventListener('mousedown', handlePointerStart);
+        canvas.addEventListener('mousemove', handlePointerMove);
+        canvas.addEventListener('mouseup', handlePointerEnd);
+        canvas.addEventListener('mouseleave', handlePointerEnd);
+
+        // События для тач
+        canvas.addEventListener('touchstart', handlePointerStart, { passive: false });
+        canvas.addEventListener('touchmove', handlePointerMove, { passive: false });
+        canvas.addEventListener('touchend', handlePointerEnd, { passive: false });
+        canvas.addEventListener('touchcancel', handlePointerEnd, { passive: false });
+
+        // Кнопка рестарта
+        restartBtn.addEventListener('click', () => {
+            resetGame();
+        });
+        restartBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            resetGame();
+        });
+
+        // ---------- СТАРТ ----------
+        resetGame();
+        loop();
+
+        // Отключаем контекстное меню на canvas
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        console.log('🚀 Пушка против камней! Управляй пальцем/мышкой и стреляй.');
+    </script>
+</body>
+</html>
