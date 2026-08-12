@@ -2,577 +2,453 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>HILL RACER</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Galaxy Attack Clone</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Manrope:wght@400;600;700;800&display=swap');
-  :root{ --panel:#1c1710; --panel2:#241d13; --line:#3a2f1e; --gold:#ffcf4d; --goldBright:#ffe08a;
-    --text:#fff6e6; --textMuted:#b8a988; --danger:#ff5a5a; --ok:#5ee38a; }
-  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
-  html,body{margin:0;height:100%;background:#151008;color:var(--text);font-family:'Manrope',sans-serif;overflow:hidden;}
-  .baloo{font-family:'Baloo 2',sans-serif;}
-  #app{position:relative;height:100%;width:100%;}
-  .screen{position:absolute;inset:0;display:none;flex-direction:column;}
-  .screen.active{display:flex;}
-
-  /* MENU */
-  #menuScreen{align-items:center; padding:26px 18px; overflow-y:auto;}
-  .title{font-size:36px; font-weight:800; letter-spacing:1px; text-shadow:0 4px 0 rgba(0,0,0,.35);}
-  .title .hi{color:var(--gold);}
-  .coin-pill{margin-top:14px; background:var(--panel); border:2px solid var(--line); border-radius:30px; padding:8px 20px;
-    display:flex; align-items:center; gap:8px; font-weight:800; font-size:16px;}
-  .coin-dot{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%, #fff4c2, var(--gold) 60%, #c9931a); box-shadow:0 0 6px rgba(255,207,77,.6);}
-  .menu-cards{display:flex; flex-direction:column; gap:14px; width:100%; max-width:380px; margin-top:26px;}
-  .menu-card{background:var(--panel); border:2px solid var(--line); border-radius:16px; padding:16px 18px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;}
-  .menu-card .mc-title{font-weight:800; font-size:17px;}
-  .menu-card .mc-sub{color:var(--textMuted); font-size:12px; margin-top:2px;}
-  .menu-card .mc-icon{font-size:26px;}
-  .play-btn{margin-top:22px; width:100%; max-width:380px; padding:18px; border-radius:16px; border:none;
-    background:linear-gradient(135deg,#ffcf4d,#ff9d4d); color:#241708; font-weight:800; font-size:20px; letter-spacing:1px; cursor:pointer;
-    box-shadow:0 6px 0 #c9772a, 0 8px 20px rgba(0,0,0,.4);}
-  .play-btn:active{transform:translateY(3px); box-shadow:0 3px 0 #c9772a;}
-
-  /* GARAGE / MAPS list */
-  .list-screen{align-items:center; padding:20px 16px; overflow-y:auto;}
-  .list-header{display:flex; align-items:center; width:100%; max-width:420px; margin-bottom:16px;}
-  .back-arrow{font-size:22px; cursor:pointer; padding:6px 10px;}
-  .list-header .lh-title{flex:1; text-align:center; font-weight:800; font-size:19px;}
-  .item-card{width:100%; max-width:420px; background:var(--panel); border:2px solid var(--line); border-radius:16px; padding:14px 16px; margin-bottom:12px; display:flex; align-items:center; gap:14px;}
-  .item-swatch{width:52px; height:52px; border-radius:12px; flex-shrink:0; display:flex;align-items:center;justify-content:center; font-size:24px;}
-  .item-info{flex:1;}
-  .item-name{font-weight:800; font-size:16px;}
-  .item-stats{color:var(--textMuted); font-size:11px; margin-top:2px;}
-  .item-btn{padding:9px 16px; border-radius:10px; border:none; font-weight:800; font-size:13px; cursor:pointer; white-space:nowrap;}
-  .item-btn.buy{background:linear-gradient(135deg,#ffcf4d,#ff9d4d); color:#241708;}
-  .item-btn.selected{background:var(--ok); color:#0c2417;}
-  .item-btn.select{background:var(--line); color:var(--text);}
-
-  /* GAME */
-  #gameScreen{align-items:center;}
-  #canvasWrap{position:relative; width:100%; height:100%; overflow:hidden;}
-  canvas{display:block; width:100%; height:100%;}
-  .hud{position:absolute; top:14px; left:14px; right:14px; display:flex; justify-content:space-between; z-index:5; pointer-events:none;}
-  .hud-pill{background:rgba(20,15,8,0.7); border:2px solid rgba(255,207,77,.4); border-radius:20px; padding:7px 16px; font-weight:800; font-size:14px; backdrop-filter:blur(2px);}
-  .pause-btn{position:absolute; top:14px; right:14px; background:rgba(20,15,8,0.7); border:2px solid rgba(255,207,77,.4); border-radius:12px; width:38px;height:38px; display:flex;align-items:center;justify-content:center; font-size:16px; z-index:6; pointer-events:all;}
-  .controls{position:absolute; bottom:20px; left:0; right:0; display:flex; justify-content:space-between; padding:0 20px; z-index:5;}
-  .pedal{width:84px; height:84px; border-radius:50%; border:3px solid rgba(255,255,255,.25); display:flex;align-items:center;justify-content:center; font-size:30px; font-weight:800;}
-  .pedal.gas{background:radial-gradient(circle at 35% 30%, #6dffb0, #1fae63);}
-  .pedal.brake{background:radial-gradient(circle at 35% 30%, #ff8a8a, #c93131);}
-  .pedal:active{transform:scale(.92);}
-
-  /* MODALS */
-  .modal-overlay{position:fixed; inset:0; background:rgba(10,7,3,.85); display:none; align-items:center; justify-content:center; z-index:100; padding:20px;}
-  .modal-overlay.open{display:flex;}
-  .modal{background:var(--panel); border:2px solid var(--line); border-radius:20px; padding:28px 24px; text-align:center; max-width:320px; width:100%;}
-  .modal .m-title{font-size:20px; font-weight:800; margin-bottom:6px;}
-  .modal .m-title.crash{color:var(--danger);}
-  .stat-row{display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px;}
-  .stat-row:last-of-type{border-bottom:none;}
-  .stat-row .sv{font-weight:800; color:var(--goldBright);}
-  .modal-btns{display:flex; gap:10px; margin-top:20px;}
-  .mbtn{flex:1; padding:12px; border-radius:12px; border:none; font-weight:800; font-size:14px; cursor:pointer;}
-  .mbtn.primary{background:linear-gradient(135deg,#ffcf4d,#ff9d4d); color:#241708;}
-  .mbtn.secondary{background:var(--line); color:var(--text);}
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #000;
+    overflow: hidden;
+    height: 100%;
+    touch-action: none;
+  }
+  canvas {
+    display: block;
+    background: radial-gradient(ellipse at center, #0a0a2a 0%, #000000 100%);
+    margin: 0 auto;
+  }
+  #ui {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    color: #0ff;
+    font-family: 'Courier New', monospace;
+    font-size: 18px;
+    text-shadow: 0 0 5px #0ff;
+    z-index: 10;
+  }
+  #gameOver {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #f33;
+    font-family: 'Courier New', monospace;
+    font-size: 32px;
+    text-align: center;
+    text-shadow: 0 0 10px #f00;
+    display: none;
+    z-index: 20;
+  }
+  #gameOver button {
+    display: block;
+    margin: 20px auto 0;
+    padding: 10px 30px;
+    font-size: 18px;
+    background: #0ff;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+  }
+  #startScreen {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,10,0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    color: #0ff;
+    font-family: 'Courier New', monospace;
+    text-align: center;
+  }
+  #startScreen h1 {
+    font-size: 32px;
+    text-shadow: 0 0 15px #0ff;
+    margin-bottom: 10px;
+  }
+  #startScreen p {
+    color: #aaa;
+    font-size: 14px;
+    margin-bottom: 25px;
+  }
+  #startScreen button {
+    padding: 15px 40px;
+    font-size: 20px;
+    background: #0ff;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+    font-weight: bold;
+  }
 </style>
 </head>
 <body>
-<div id="app">
 
-  <!-- MENU -->
-  <div class="screen active" id="menuScreen">
-    <div class="title baloo">HILL <span class="hi">RACER</span></div>
-    <div class="coin-pill"><div class="coin-dot"></div><span id="coinBalance">0</span></div>
-    <div class="menu-cards">
-      <div class="menu-card" id="garageCard">
-        <div><div class="mc-title baloo">🚗 Гараж</div><div class="mc-sub" id="carSummary">Машина</div></div>
-        <div class="mc-icon">›</div>
-      </div>
-      <div class="menu-card" id="mapsCard">
-        <div><div class="mc-title baloo">🗺️ Трассы</div><div class="mc-sub" id="mapSummary">Трасса</div></div>
-        <div class="mc-icon">›</div>
-      </div>
-    </div>
-    <button class="play-btn baloo" id="playBtn">▶ ПОЕХАЛИ</button>
-  </div>
-
-  <!-- GARAGE -->
-  <div class="screen list-screen" id="garageScreen">
-    <div class="list-header"><div class="back-arrow" data-back="menu">←</div><div class="lh-title baloo">Гараж</div><div style="width:36px"></div></div>
-    <div id="carList" style="width:100%; max-width:420px;"></div>
-  </div>
-
-  <!-- MAPS -->
-  <div class="screen list-screen" id="mapsScreen">
-    <div class="list-header"><div class="back-arrow" data-back="menu">←</div><div class="lh-title baloo">Трассы</div><div style="width:36px"></div></div>
-    <div id="mapList" style="width:100%; max-width:420px;"></div>
-  </div>
-
-  <!-- GAME -->
-  <div class="screen" id="gameScreen">
-    <div id="canvasWrap">
-      <canvas id="canvas"></canvas>
-      <div class="hud">
-        <div class="hud-pill">🪙 <span id="hudCoins">0</span></div>
-        <div class="hud-pill" id="hudDistance">0 м</div>
-      </div>
-      <div class="pause-btn" id="pauseBtn">❚❚</div>
-      <div class="controls">
-        <div class="pedal brake" id="brakePedal">◀</div>
-        <div class="pedal gas" id="gasPedal">▶</div>
-      </div>
-    </div>
-  </div>
-
+<div id="ui">
+  SCORE: <span id="score">0</span> &nbsp;|&nbsp; LIVES: <span id="lives">3</span> &nbsp;|&nbsp; WAVE: <span id="wave">1</span>
 </div>
 
-<div class="modal-overlay" id="crashModal">
-  <div class="modal">
-    <div class="m-title crash baloo">💥 АВАРИЯ!</div>
-    <div class="stat-row"><span>Дистанция</span><span class="sv" id="crashDistance">0 м</span></div>
-    <div class="stat-row"><span>Монет собрано</span><span class="sv" id="crashCoins">0</span></div>
-    <div class="stat-row"><span>Всего монет</span><span class="sv" id="crashTotal">0</span></div>
-    <div class="modal-btns">
-      <button class="mbtn secondary" id="crashMenuBtn">Меню</button>
-      <button class="mbtn primary" id="crashRetryBtn">Заново</button>
-    </div>
-  </div>
+<div id="startScreen">
+  <h1>🚀 GALAXY ATTACK</h1>
+  <p>Двигай пальцем/мышью — корабль стреляет сам.<br>На ПК: стрелки/WASD + пробел</p>
+  <button onclick="startGame()">СТАРТ</button>
 </div>
 
-<div class="modal-overlay" id="pauseModal">
-  <div class="modal">
-    <div class="m-title baloo">Пауза</div>
-    <div class="modal-btns">
-      <button class="mbtn secondary" id="pauseMenuBtn">В меню</button>
-      <button class="mbtn primary" id="resumeBtn">Продолжить</button>
-    </div>
-  </div>
+<div id="gameOver">
+  GAME OVER<br>
+  <span id="finalScore" style="font-size:20px; color:#0ff;"></span>
+  <button onclick="restartGame()">ИГРАТЬ СНОВА</button>
 </div>
+
+<canvas id="game"></canvas>
 
 <script>
-const { Engine, World, Bodies, Body, Constraint, Composite, Events } = Matter;
-const STORAGE_KEY = "hillracer-progress-v1";
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
 
-const CARS = [
-  { id:"buggy", name:"Багги", price:0, color:"#3ee6c8", wheelR:22, chassisW:100, chassisH:34, torque:0.55, susStiff:0.55 },
-  { id:"jeep", name:"Джип", price:600, color:"#ff9d4d", wheelR:26, chassisW:110, chassisH:38, torque:0.7, susStiff:0.6 },
-  { id:"monster", name:"Монстр-трак", price:1400, color:"#ff5a5a", wheelR:34, chassisW:118, chassisH:40, torque:0.95, susStiff:0.5 },
-  { id:"sport", name:"Спорткар", price:2200, color:"#b06bff", wheelR:19, chassisW:108, chassisH:28, torque:0.8, susStiff:0.75 },
-  { id:"xl", name:"Внедорожник XL", price:3200, color:"#ffcf4d", wheelR:30, chassisW:122, chassisH:36, torque:1.1, susStiff:0.55 },
-];
-
-const MAPS = [
-  { id:"hills", name:"Зелёные холмы", price:0, icon:"⛰️", sky:["#8ecbff","#eaf6ff"], ground:"#5b8c3e", groundDark:"#3e6329", amp:60, freq:0.012, bump:8, gravity:1 },
-  { id:"desert", name:"Пустыня", price:800, icon:"🏜️", sky:["#ff9d5c","#ffd98a"], ground:"#c9963c", groundDark:"#8a6221", amp:80, freq:0.01, bump:14, gravity:1 },
-  { id:"snow", name:"Снежная трасса", price:1500, icon:"❄️", sky:["#a9c9e8","#e8f2fb"], ground:"#e5eef5", groundDark:"#9fb8cc", amp:70, freq:0.016, bump:20, gravity:1 },
-  { id:"night", name:"Ночная трасса", price:2200, icon:"🌙", sky:["#140b2e","#3a2160"], ground:"#2a2035", groundDark:"#171225", amp:95, freq:0.014, bump:24, gravity:1.05 },
-  { id:"moon", name:"Луна", price:3500, icon:"🌕", sky:["#03040a","#0c0f1e"], ground:"#8d8d99", groundDark:"#4d4d57", amp:110, freq:0.009, bump:30, gravity:0.55 },
-];
-
-function loadProgress(){
-  try{ const raw = localStorage.getItem(STORAGE_KEY); if(raw) return JSON.parse(raw); }catch(e){}
-  return { coins:0, ownedCars:["buggy"], ownedMaps:["hills"], selectedCar:"buggy", selectedMap:"hills" };
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
 }
-function saveProgress(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); }
-let progress = loadProgress();
+resize();
+window.addEventListener('resize', resize);
 
-function showScreen(id){
-  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
-  document.getElementById(id + "Screen").classList.add("active");
-}
+let score = 0, lives = 3, wave = 1;
+let running = false;
+let frame = 0;
 
-function fmtMoney(n){ return n.toLocaleString("ru-RU"); }
+const player = {
+  x: 0, y: 0, w: 40, h: 40, speed: 6,
+  cooldown: 0, invincible: 0
+};
 
-function refreshMenu(){
-  document.getElementById("coinBalance").textContent = fmtMoney(progress.coins);
-  const car = CARS.find(c=>c.id===progress.selectedCar);
-  const map = MAPS.find(m=>m.id===progress.selectedMap);
-  document.getElementById("carSummary").textContent = car.name;
-  document.getElementById("mapSummary").textContent = map.name;
-}
+let bullets = [];
+let enemyBullets = [];
+let enemies = [];
+let particles = [];
+let stars = [];
 
-function renderGarage(){
-  const wrap = document.getElementById("carList");
-  wrap.innerHTML = "";
-  CARS.forEach(car=>{
-    const owned = progress.ownedCars.includes(car.id);
-    const selected = progress.selectedCar === car.id;
-    const card = document.createElement("div");
-    card.className = "item-card";
-    card.innerHTML = `
-      <div class="item-swatch" style="background:${car.color}22; border:2px solid ${car.color}">🚗</div>
-      <div class="item-info">
-        <div class="item-name">${car.name}</div>
-        <div class="item-stats">Мощность ${Math.round(car.torque*100)} · Колёса ${car.wheelR}</div>
-      </div>
-      <button class="item-btn ${owned ? (selected ? 'selected' : 'select') : 'buy'}">
-        ${owned ? (selected ? 'Выбрано' : 'Выбрать') : '🪙 ' + fmtMoney(car.price)}
-      </button>`;
-    card.querySelector(".item-btn").onclick = () => {
-      if(!owned){
-        if(progress.coins >= car.price){
-          progress.coins -= car.price;
-          progress.ownedCars.push(car.id);
-          progress.selectedCar = car.id;
-          saveProgress(); renderGarage(); refreshMenu();
-        }
-      } else if(!selected){
-        progress.selectedCar = car.id;
-        saveProgress(); renderGarage(); refreshMenu();
-      }
-    };
-    wrap.appendChild(card);
+// stars background
+for (let i = 0; i < 100; i++) {
+  stars.push({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    r: Math.random() * 2 + 0.5,
+    speed: Math.random() * 2 + 0.5
   });
 }
 
-function renderMaps(){
-  const wrap = document.getElementById("mapList");
-  wrap.innerHTML = "";
-  MAPS.forEach(map=>{
-    const owned = progress.ownedMaps.includes(map.id);
-    const selected = progress.selectedMap === map.id;
-    const card = document.createElement("div");
-    card.className = "item-card";
-    card.innerHTML = `
-      <div class="item-swatch" style="background:${map.ground}33; border:2px solid ${map.ground}">${map.icon}</div>
-      <div class="item-info">
-        <div class="item-name">${map.name}</div>
-        <div class="item-stats">Сложность ${Math.round(map.amp)} · Неровности ${map.bump}</div>
-      </div>
-      <button class="item-btn ${owned ? (selected ? 'selected' : 'select') : 'buy'}">
-        ${owned ? (selected ? 'Выбрано' : 'Выбрать') : '🪙 ' + fmtMoney(map.price)}
-      </button>`;
-    card.querySelector(".item-btn").onclick = () => {
-      if(!owned){
-        if(progress.coins >= map.price){
-          progress.coins -= map.price;
-          progress.ownedMaps.push(map.id);
-          progress.selectedMap = map.id;
-          saveProgress(); renderMaps(); refreshMenu();
-        }
-      } else if(!selected){
-        progress.selectedMap = map.id;
-        saveProgress(); renderMaps(); refreshMenu();
-      }
-    };
-    wrap.appendChild(card);
+function resetPlayer() {
+  player.x = canvas.width / 2 - player.w / 2;
+  player.y = canvas.height - 100;
+}
+resetPlayer();
+
+// Input
+let keys = {};
+let touchX = null, touchY = null;
+
+window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  touchX = t.clientX;
+  touchY = t.clientY;
+}, { passive: false });
+canvas.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  touchX = t.clientX;
+  touchY = t.clientY;
+});
+canvas.addEventListener('touchend', () => { touchX = null; touchY = null; });
+
+canvas.addEventListener('mousemove', e => {
+  touchX = e.clientX;
+  touchY = e.clientY;
+});
+
+function spawnEnemy() {
+  const type = Math.random() < 0.15 ? 'strong' : 'basic';
+  enemies.push({
+    x: Math.random() * (canvas.width - 40),
+    y: -40,
+    w: type === 'strong' ? 50 : 34,
+    h: type === 'strong' ? 50 : 34,
+    speed: type === 'strong' ? 1.2 : 1.8 + wave * 0.1,
+    hp: type === 'strong' ? 3 : 1,
+    maxHp: type === 'strong' ? 3 : 1,
+    shootCooldown: Math.random() * 100 + 50,
+    type
   });
 }
 
-document.getElementById("garageCard").onclick = () => { renderGarage(); showScreen("garage"); };
-document.getElementById("mapsCard").onclick = () => { renderMaps(); showScreen("maps"); };
-document.querySelectorAll("[data-back='menu']").forEach(el => el.onclick = () => { refreshMenu(); showScreen("menu"); });
-
-// ===================== GAME =====================
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d");
-let W,H;
-function resizeCanvas(){
-  const wrap = document.getElementById("canvasWrap");
-  W = canvas.width = wrap.clientWidth;
-  H = canvas.height = wrap.clientHeight;
-}
-window.addEventListener("resize", resizeCanvas);
-
-let engine, world, chassis, wheelA, wheelB, terrainPoints, coinBodies, runState;
-let gasHeld=false, brakeHeld=false, running=false, rafId=null;
-
-function genTerrain(map){
-  const segW = 46;
-  const segCount = 170;
-  const pts = [];
-  const seed = Math.random()*1000;
-  for(let i=0;i<segCount;i++){
-    const x = i*segW;
-    let y = 480
-      + Math.sin((x+seed*40)*map.freq) * map.amp
-      + Math.sin((x+seed*80)*map.freq*2.7) * (map.amp*0.35)
-      + (Math.random()-0.5) * map.bump;
-    // flat starting area
-    if(i < 4) y = 480;
-    pts.push({x,y});
-  }
-  return pts;
+function shootPlayerBullet() {
+  bullets.push({
+    x: player.x + player.w / 2 - 3,
+    y: player.y,
+    w: 6, h: 14,
+    speed: 10
+  });
 }
 
-function buildTerrainBodies(pts){
-  const bodies = [];
-  for(let i=0;i<pts.length-1;i++){
-    const a = pts[i], b = pts[i+1];
-    const cx = (a.x+b.x)/2, cy=(a.y+b.y)/2;
-    const len = Math.hypot(b.x-a.x, b.y-a.y);
-    const angle = Math.atan2(b.y-a.y, b.x-a.x);
-    const seg = Bodies.rectangle(cx, cy+20, len+2, 44, {
-      isStatic:true, angle,
-      friction:0.9, frictionStatic:1,
-      render:{visible:false},
-      collisionFilter:{category:0x0001},
+function makeExplosion(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 6,
+      vy: (Math.random() - 0.5) * 6,
+      life: 30,
+      color
     });
-    bodies.push(seg);
   }
-  return bodies;
 }
 
-function buildCoins(pts, count){
-  const bodies = [];
-  const usableStart = 6, usableEnd = pts.length-6;
-  for(let i=0;i<count;i++){
-    const idx = usableStart + Math.floor(Math.random()*(usableEnd-usableStart));
-    const p = pts[idx];
-    const c = Bodies.circle(p.x + (Math.random()-0.5)*20, p.y - 60 - Math.random()*40, 13, {
-      isStatic:true, isSensor:true,
-      collisionFilter:{category:0x0004, mask:0x0002},
-      label:"coin",
-    });
-    bodies.push(c);
-  }
-  return bodies;
-}
+function update() {
+  frame++;
 
-function buildCar(car, startX, startY){
-  const w = car.chassisW, h = car.chassisH, wr = car.wheelR;
-  chassis = Bodies.rectangle(startX, startY, w, h, {
-    friction:0.4, density:0.0022, chamfer:{radius:8},
-    collisionFilter:{category:0x0002, mask:0x0001|0x0004},
-  });
-  const wheelOffsetX = w*0.33, wheelOffsetY = h*0.5 + wr*0.55;
-  wheelA = Bodies.circle(startX-wheelOffsetX, startY+wheelOffsetY, wr, {
-    friction:1, frictionStatic:1.2, density:0.0035,
-    collisionFilter:{category:0x0002, mask:0x0001},
-  });
-  wheelB = Bodies.circle(startX+wheelOffsetX, startY+wheelOffsetY, wr, {
-    friction:1, frictionStatic:1.2, density:0.0035,
-    collisionFilter:{category:0x0002, mask:0x0001},
-  });
-  const stiff = car.susStiff;
-  const cA = Constraint.create({ bodyA:chassis, pointA:{x:-wheelOffsetX,y:wheelOffsetY}, bodyB:wheelA, stiffness:stiff, damping:0.15, length:2 });
-  const cB = Constraint.create({ bodyA:chassis, pointA:{x:wheelOffsetX,y:wheelOffsetY}, bodyB:wheelB, stiffness:stiff, damping:0.15, length:2 });
-  const cA2 = Constraint.create({ bodyA:chassis, pointA:{x:-wheelOffsetX,y:wheelOffsetY-4}, bodyB:wheelA, stiffness:stiff*0.7, damping:0.15, length:4 });
-  const cB2 = Constraint.create({ bodyA:chassis, pointA:{x:wheelOffsetX,y:wheelOffsetY-4}, bodyB:wheelB, stiffness:stiff*0.7, damping:0.15, length:4 });
-  Composite.add(world, [chassis, wheelA, wheelB, cA, cB, cA2, cB2]);
-}
-
-function startRun(){
-  const car = CARS.find(c=>c.id===progress.selectedCar);
-  const map = MAPS.find(m=>m.id===progress.selectedMap);
-  resizeCanvas();
-
-  engine = Engine.create();
-  world = engine.world;
-  engine.gravity.y = map.gravity;
-
-  terrainPoints = genTerrain(map);
-  const terrainBodies = buildTerrainBodies(terrainPoints);
-  Composite.add(world, terrainBodies);
-
-  const coinCount = 16 + Math.floor(Math.random()*14);
-  coinBodies = buildCoins(terrainPoints, coinCount);
-  Composite.add(world, coinBodies);
-
-  buildCar(car, 140, terrainPoints[3].y - 60);
-
-  runState = { car, map, coinsCollected:0, startX: chassis.position.x, crashed:false, crashTimer:0 };
-
-  Events.on(engine, "collisionStart", (ev)=>{
-    ev.pairs.forEach(p=>{
-      const labels = [p.bodyA.label, p.bodyB.label];
-      if(labels.includes("coin")){
-        const coinBody = p.bodyA.label==="coin" ? p.bodyA : p.bodyB;
-        if(!coinBody.collected){
-          coinBody.collected = true;
-          Composite.remove(world, coinBody);
-          runState.coinsCollected++;
-          document.getElementById("hudCoins").textContent = runState.coinsCollected;
-        }
-      }
-    });
-  });
-
-  document.getElementById("hudCoins").textContent = "0";
-  document.getElementById("hudDistance").textContent = "0 м";
-  showScreen("game");
-  running = true;
-  loop();
-}
-
-function normalizeAngle(a){
-  while(a > Math.PI) a -= Math.PI*2;
-  while(a < -Math.PI) a += Math.PI*2;
-  return a;
-}
-
-function update(){
-  const car = runState.car;
-  const maxAV = 0.5 + car.torque*0.5;
-  if(gasHeld){
-    Body.setAngularVelocity(wheelA, Math.min(maxAV, wheelA.angularVelocity + car.torque*0.12));
-    Body.setAngularVelocity(wheelB, Math.min(maxAV, wheelB.angularVelocity + car.torque*0.12));
-  } else if(brakeHeld){
-    Body.setAngularVelocity(wheelA, Math.max(-maxAV*0.7, wheelA.angularVelocity - car.torque*0.14));
-    Body.setAngularVelocity(wheelB, Math.max(-maxAV*0.7, wheelB.angularVelocity - car.torque*0.14));
-  }
-
-  Engine.update(engine, 1000/60);
-
-  const dist = Math.max(0, Math.round((chassis.position.x - runState.startX)/10));
-  document.getElementById("hudDistance").textContent = dist + " м";
-
-  const ang = normalizeAngle(chassis.angle);
-  if(Math.abs(ang) > 2.2){
-    runState.crashTimer += 16;
-    if(runState.crashTimer > 500) crash(dist);
+  // Player movement
+  if (touchX !== null) {
+    const targetX = touchX - player.w / 2;
+    const targetY = touchY - player.h / 2;
+    player.x += (targetX - player.x) * 0.2;
+    player.y += (targetY - player.y) * 0.2;
   } else {
-    runState.crashTimer = 0;
+    if (keys['arrowleft'] || keys['a']) player.x -= player.speed;
+    if (keys['arrowright'] || keys['d']) player.x += player.speed;
+    if (keys['arrowup'] || keys['w']) player.y -= player.speed;
+    if (keys['arrowdown'] || keys['s']) player.y += player.speed;
   }
-  if(chassis.position.y > 1400) crash(dist);
+
+  player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
+  player.y = Math.max(0, Math.min(canvas.height - player.h, player.y));
+
+  // Auto shoot
+  player.cooldown--;
+  if (player.cooldown <= 0) {
+    shootPlayerBullet();
+    player.cooldown = 10;
+  }
+  if (player.invincible > 0) player.invincible--;
+
+  // Bullets
+  bullets.forEach(b => b.y -= b.speed);
+  bullets = bullets.filter(b => b.y > -20);
+
+  enemyBullets.forEach(b => b.y += b.speed);
+  enemyBullets = enemyBullets.filter(b => b.y < canvas.height + 20);
+
+  // Enemies
+  if (frame % Math.max(20, 60 - wave * 3) === 0) spawnEnemy();
+
+  enemies.forEach(en => {
+    en.y += en.speed;
+    en.shootCooldown--;
+    if (en.shootCooldown <= 0 && en.y > 0 && en.y < canvas.height - 100) {
+      enemyBullets.push({
+        x: en.x + en.w / 2 - 3,
+        y: en.y + en.h,
+        w: 6, h: 12,
+        speed: 4 + wave * 0.2
+      });
+      en.shootCooldown = 90 + Math.random() * 60;
+    }
+  });
+
+  // enemy reaches bottom
+  enemies.forEach(en => {
+    if (en.y > canvas.height) {
+      en.dead = true;
+      loseLife();
+    }
+  });
+
+  // collisions: player bullets vs enemies
+  bullets.forEach(b => {
+    enemies.forEach(en => {
+      if (!en.dead && rectsCollide(b, en)) {
+        en.hp--;
+        b.hit = true;
+        if (en.hp <= 0) {
+          en.dead = true;
+          score += en.type === 'strong' ? 30 : 10;
+          makeExplosion(en.x + en.w/2, en.y + en.h/2, '#ff0');
+        } else {
+          makeExplosion(b.x, b.y, '#0ff');
+        }
+      }
+    });
+  });
+  bullets = bullets.filter(b => !b.hit);
+  enemies = enemies.filter(en => !en.dead);
+
+  // enemy bullets vs player
+  if (player.invincible <= 0) {
+    enemyBullets.forEach(b => {
+      if (rectsCollide(b, player)) {
+        b.hit = true;
+        loseLife();
+      }
+    });
+  }
+  enemyBullets = enemyBullets.filter(b => !b.hit);
+
+  // enemies vs player (collision)
+  if (player.invincible <= 0) {
+    enemies.forEach(en => {
+      if (rectsCollide(en, player)) {
+        en.dead = true;
+        makeExplosion(en.x + en.w/2, en.y + en.h/2, '#f00');
+        loseLife();
+      }
+    });
+    enemies = enemies.filter(en => !en.dead);
+  }
+
+  // particles
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+  });
+  particles = particles.filter(p => p.life > 0);
+
+  // stars
+  stars.forEach(s => {
+    s.y += s.speed;
+    if (s.y > canvas.height) {
+      s.y = 0;
+      s.x = Math.random() * canvas.width;
+    }
+  });
+
+  // wave progression
+  if (score > wave * 200) {
+    wave++;
+  }
+
+  document.getElementById('score').textContent = score;
+  document.getElementById('lives').textContent = lives;
+  document.getElementById('wave').textContent = wave;
 }
 
-function crash(dist){
-  if(runState.crashed) return;
-  runState.crashed = true;
-  running = false;
-  cancelAnimationFrame(rafId);
-  const passive = Math.floor(dist/12);
-  const collected = runState.coinsCollected * 15;
-  const total = passive + collected;
-  progress.coins += total;
-  saveProgress();
-  document.getElementById("crashDistance").textContent = dist + " м";
-  document.getElementById("crashCoins").textContent = "🪙 " + fmtMoney(total);
-  document.getElementById("crashTotal").textContent = fmtMoney(progress.coins);
-  document.getElementById("crashModal").classList.add("open");
+function loseLife() {
+  if (player.invincible > 0) return;
+  lives--;
+  player.invincible = 90;
+  makeExplosion(player.x + player.w/2, player.y + player.h/2, '#0af');
+  if (lives <= 0) {
+    endGame();
+  }
 }
 
-function drawSky(map){
-  const g = ctx.createLinearGradient(0,0,0,H);
-  g.addColorStop(0, map.sky[0]);
-  g.addColorStop(1, map.sky[1]);
-  ctx.fillStyle = g;
-  ctx.fillRect(0,0,W,H);
+function rectsCollide(a, b) {
+  return a.x < b.x + b.w &&
+         a.x + a.w > b.x &&
+         a.y < b.y + b.h &&
+         a.y + a.h > b.y;
 }
 
-function draw(camX, camY){
-  const map = runState.map;
+function drawShip(x, y, w, h, color) {
   ctx.save();
-  ctx.setTransform(1,0,0,1,0,0);
-  drawSky(map);
-  ctx.translate(W*0.35 - camX, H*0.55 - camY);
-
-  // terrain
+  ctx.translate(x + w/2, y + h/2);
   ctx.beginPath();
-  ctx.moveTo(terrainPoints[0].x, terrainPoints[0].y);
-  for(const p of terrainPoints) ctx.lineTo(p.x, p.y);
-  ctx.lineTo(terrainPoints[terrainPoints.length-1].x, 2000);
-  ctx.lineTo(terrainPoints[0].x, 2000);
+  ctx.moveTo(0, -h/2);
+  ctx.lineTo(w/2, h/2);
+  ctx.lineTo(0, h/3);
+  ctx.lineTo(-w/2, h/2);
   ctx.closePath();
-  const tg = ctx.createLinearGradient(0, terrainPoints[0].y-20, 0, terrainPoints[0].y+200);
-  tg.addColorStop(0, map.ground);
-  tg.addColorStop(1, map.groundDark);
-  ctx.fillStyle = tg;
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
   ctx.fill();
-
-  // coins
-  coinBodies.forEach(c=>{
-    if(c.collected) return;
-    ctx.save();
-    ctx.translate(c.position.x, c.position.y);
-    ctx.fillStyle = "#ffdd66";
-    ctx.strokeStyle = "#c9931a";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0,0,13,0,Math.PI*2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#fff6c9";
-    ctx.beginPath(); ctx.arc(-4,-4,4,0,Math.PI*2); ctx.fill();
-    ctx.restore();
-  });
-
-  // wheels
-  [wheelA, wheelB].forEach(w=>{
-    ctx.save();
-    ctx.translate(w.position.x, w.position.y);
-    ctx.rotate(w.angle);
-    ctx.fillStyle = "#1a1a1a";
-    ctx.beginPath(); ctx.arc(0,0,w.circleRadius,0,Math.PI*2); ctx.fill();
-    ctx.strokeStyle = "#555"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(w.circleRadius,0); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,w.circleRadius); ctx.stroke();
-    ctx.fillStyle = "#888";
-    ctx.beginPath(); ctx.arc(0,0,w.circleRadius*0.3,0,Math.PI*2); ctx.fill();
-    ctx.restore();
-  });
-
-  // chassis
-  ctx.save();
-  ctx.translate(chassis.position.x, chassis.position.y);
-  ctx.rotate(chassis.angle);
-  const car = runState.car;
-  ctx.fillStyle = car.color;
-  const w2=car.chassisW, h2=car.chassisH;
-  ctx.beginPath();
-  ctx.roundRect(-w2/2, -h2/2, w2, h2, 10);
-  ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.beginPath();
-  ctx.roundRect(-w2*0.18, -h2*0.9, w2*0.5, h2*0.7, 6);
-  ctx.fill();
-  ctx.restore();
-
   ctx.restore();
 }
 
-function loop(){
-  if(!running) return;
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // stars
+  ctx.fillStyle = '#fff';
+  stars.forEach(s => {
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // player
+  if (player.invincible <= 0 || frame % 6 < 3) {
+    drawShip(player.x, player.y, player.w, player.h, '#0ff');
+  }
+
+  // bullets
+  ctx.fillStyle = '#0ff';
+  ctx.shadowColor = '#0ff';
+  ctx.shadowBlur = 8;
+  bullets.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
+
+  ctx.fillStyle = '#f55';
+  ctx.shadowColor = '#f55';
+  enemyBullets.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
+  ctx.shadowBlur = 0;
+
+  // enemies
+  enemies.forEach(en => {
+    drawShip(en.x, en.y, en.w, en.h, en.type === 'strong' ? '#f0f' : '#f55');
+    if (en.hp < en.maxHp) {
+      ctx.fillStyle = '#333';
+      ctx.fillRect(en.x, en.y - 8, en.w, 4);
+      ctx.fillStyle = '#0f0';
+      ctx.fillRect(en.x, en.y - 8, en.w * (en.hp / en.maxHp), 4);
+    }
+  });
+
+  // particles
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life / 30;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+function loop() {
+  if (!running) return;
   update();
-  draw(chassis.position.x, chassis.position.y - 60);
-  rafId = requestAnimationFrame(loop);
+  draw();
+  requestAnimationFrame(loop);
 }
 
-// controls
-function bindPedal(el, setter){
-  el.addEventListener("touchstart", (e)=>{ setter(true); e.preventDefault(); }, {passive:false});
-  el.addEventListener("touchend", (e)=>{ setter(false); }, {passive:true});
-  el.addEventListener("mousedown", ()=> setter(true));
-  el.addEventListener("mouseup", ()=> setter(false));
-  el.addEventListener("mouseleave", ()=> setter(false));
-}
-bindPedal(document.getElementById("gasPedal"), v=>gasHeld=v);
-bindPedal(document.getElementById("brakePedal"), v=>brakeHeld=v);
-window.addEventListener("keydown", (e)=>{
-  if(e.key==="ArrowRight"||e.key==="d") gasHeld=true;
-  if(e.key==="ArrowLeft"||e.key==="a") brakeHeld=true;
-});
-window.addEventListener("keyup", (e)=>{
-  if(e.key==="ArrowRight"||e.key==="d") gasHeld=false;
-  if(e.key==="ArrowLeft"||e.key==="a") brakeHeld=false;
-});
-
-document.getElementById("playBtn").onclick = startRun;
-document.getElementById("crashRetryBtn").onclick = () => {
-  document.getElementById("crashModal").classList.remove("open");
-  startRun();
-};
-document.getElementById("crashMenuBtn").onclick = () => {
-  document.getElementById("crashModal").classList.remove("open");
-  refreshMenu();
-  showScreen("menu");
-};
-document.getElementById("pauseBtn").onclick = () => {
-  running = false;
-  cancelAnimationFrame(rafId);
-  document.getElementById("pauseModal").classList.add("open");
-};
-document.getElementById("resumeBtn").onclick = () => {
-  document.getElementById("pauseModal").classList.remove("open");
+function startGame() {
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('gameOver').style.display = 'none';
+  score = 0; lives = 3; wave = 1; frame = 0;
+  bullets = []; enemyBullets = []; enemies = []; particles = [];
+  resetPlayer();
   running = true;
   loop();
-};
-document.getElementById("pauseMenuBtn").onclick = () => {
-  document.getElementById("pauseModal").classList.remove("open");
-  running = false;
-  refreshMenu();
-  showScreen("menu");
-};
+}
 
-refreshMenu();
+function endGame() {
+  running = false;
+  document.getElementById('finalScore').textContent = 'Счёт: ' + score + ' | Волна: ' + wave;
+  document.getElementById('gameOver').style.display = 'block';
+}
+
+function restartGame() {
+  startGame();
+}
 </script>
+
 </body>
 </html>
